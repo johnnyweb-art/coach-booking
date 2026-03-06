@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>職涯教練輔導預約系統</title>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root {
+    --primary: #1a73e8;
+    --primary-dark: #1557b0;
+    --secondary: #34a853;
+    --danger: #ea4335;
+    --warning: #fbbc04;
+    --bg: #f8f9fa;
+    --card: #ffffff;
+    --text: #202124;
+    --text-light: #5f6368;
+    --border: #dadce0;
+    --radius: 12px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* ── Header ── */
+  .header { background: var(--primary); color: #fff; padding: 16px 20px; position: sticky; top: 0; z-index: 100; }
+  .header h1 { font-size: 18px; font-weight: 700; }
+  .header p { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+
+  /* ── Tab Navigation ── */
+  .tab-bar { display: flex; background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 60px; z-index: 99; }
+  .tab-btn { flex: 1; padding: 12px 8px; font-size: 13px; font-weight: 600; border: none; background: none; cursor: pointer; color: var(--text-light); border-bottom: 3px solid transparent; transition: all .2s; }
+  .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+  /* ── Main Content ── */
+  .content { padding: 16px; max-width: 480px; margin: 0 auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── Cards ── */
+  .card { background: var(--card); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); }
+  .card-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+
+  /* ── Form ── */
+  .form-group { margin-bottom: 14px; }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--text-light); margin-bottom: 6px; }
+  input, select { width: 100%; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 8px; font-size: 14px; transition: border-color .2s; background: #fff; }
+  input:focus, select:focus { outline: none; border-color: var(--primary); }
+
+  /* ── Buttons ── */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 20px; border-radius: 8px; font-size: 14px; font-weight: 600; border: none; cursor: pointer; transition: all .2s; width: 100%; margin-top: 4px; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-success { background: var(--secondary); color: #fff; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* ── Slot / Booking Items ── */
+  .item { background: #fff; border: 1.5px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 10px; }
+  .item-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .item-title { font-weight: 700; font-size: 14px; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+  .badge-available { background: #e8f5e9; color: var(--secondary); }
+  .badge-booked { background: #fce8e6; color: var(--danger); }
+  .badge-confirmed { background: #e8f5e9; color: var(--secondary); }
+  .badge-cancelled { background: #f1f3f4; color: var(--text-light); }
+  .item-meta { font-size: 12px; color: var(--text-light); margin-bottom: 10px; line-height: 1.6; }
+  .item-actions { display: flex; gap: 8px; }
+  .item-actions .btn { margin-top: 0; flex: 1; padding: 8px; font-size: 13px; }
+
+  /* ── Role Selector ── */
+  .role-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .role-card { background: #fff; border: 2px solid var(--border); border-radius: var(--radius); padding: 20px 16px; text-align: center; cursor: pointer; transition: all .2s; }
+  .role-card:hover, .role-card.selected { border-color: var(--primary); background: #f0f4ff; }
+  .role-card .icon { font-size: 36px; margin-bottom: 8px; }
+  .role-card .role-name { font-weight: 700; font-size: 15px; }
+  .role-card .role-desc { font-size: 12px; color: var(--text-light); margin-top: 4px; }
+
+  /* ── Toast ── */
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px); background: #323232; color: #fff; padding: 12px 24px; border-radius: 8px; font-size: 14px; transition: transform .3s; z-index: 999; white-space: nowrap; }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* ── Loader ── */
+  .loader { text-align: center; padding: 32px; color: var(--text-light); }
+  .spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Empty state ── */
+  .empty { text-align: center; padding: 40px 20px; color: var(--text-light); }
+  .empty .empty-icon { font-size: 48px; margin-bottom: 12px; }
+  .empty p { font-size: 14px; }
+
+  /* ── Section divider ── */
+  .section-label { font-size: 12px; font-weight: 700; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.8px; margin: 16px 0 8px; }
+
+  /* ── User info bar ── */
+  .user-bar { display: flex; align-items: center; gap: 10px; background: var(--primary); padding: 8px 20px 12px; color: #fff; }
+  .avatar { width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.3); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; overflow: hidden; }
+  .avatar img { width: 100%; height: 100%; object-fit: cover; }
+  .user-info p { font-size: 13px; font-weight: 600; }
+  .user-info span { font-size: 11px; opacity: 0.8; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header" id="header">
+  <h1>🎯 職涯教練輔導預約系統</h1>
+  <p>元智大學管理學院</p>
+</div>
+
+<!-- User Bar (shown after login) -->
+<div class="user-bar" id="userBar" style="display:none">
+  <div class="avatar" id="avatarDiv"></div>
+  <div class="user-info">
+    <p id="userNameDisplay">載入中...</p>
+    <span id="userRoleDisplay"></span>
+  </div>
+</div>
+
+<!-- Tab Navigation (shown after login) -->
+<div class="tab-bar" id="tabBar" style="display:none">
+  <button class="tab-btn active" id="tab-home" onclick="switchTab('home')">🏠 首頁</button>
+  <button class="tab-btn" id="tab-book" onclick="switchTab('book')">📅 預約</button>
+  <button class="tab-btn" id="tab-my" onclick="switchTab('my')">📋 我的</button>
+  <button class="tab-btn" id="tab-manage" onclick="switchTab('manage')" style="display:none">⚙️ 管理</button>
+</div>
+
+<!-- Main Content -->
+<div class="content">
+
+  <!-- ══ Loading Page ══ -->
+  <div class="page active" id="page-loading">
+    <div class="loader" style="margin-top:80px">
+      <div class="spinner"></div>
+      <p>正在連接 LINE 帳號...</p>
+    </div>
+  </div>
+
+  <!-- ══ Register Page ══ -->
+  <div class="page" id="page-register">
+    <div class="card" style="margin-top:16px">
+      <div class="card-title">👋 歡迎！請選擇你的身分</div>
+      <p style="font-size:13px;color:var(--text-light);margin-bottom:8px">使用 LINE 帳號快速註冊，無需另外設定密碼。</p>
+      <div class="role-grid">
+        <div class="role-card" id="role-student" onclick="selectRole('student')">
+          <div class="icon">🎓</div>
+          <div class="role-name">學生</div>
+          <div class="role-desc">預約教練輔導時段</div>
+        </div>
+        <div class="role-card" id="role-coach" onclick="selectRole('coach')">
+          <div class="icon">👨‍🏫</div>
+          <div class="role-name">教練</div>
+          <div class="role-desc">開放並管理輔導時段</div>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="margin-top:20px" onclick="registerUser()" id="registerBtn" disabled>確認註冊</button>
+    </div>
+  </div>
+
+  <!-- ══ Home Page ══ -->
+  <div class="page" id="page-home">
+    <div class="card" style="margin-top:4px">
+      <div class="card-title">📊 我的概況</div>
+      <div id="homeStats" style="font-size:14px;line-height:2">載入中...</div>
+    </div>
+    <div class="card">
+      <div class="card-title">🚀 快速操作</div>
+      <button class="btn btn-primary" onclick="switchTab('book')" id="quickBookBtn">📅 立即預約</button>
+      <button class="btn btn-outline" onclick="switchTab('my')" style="margin-top:8px">📋 查看我的預約</button>
+    </div>
+  </div>
+
+  <!-- ══ Book Page（學生）══ -->
+  <div class="page" id="page-book">
+    <div class="card" style="margin-top:4px">
+      <div class="card-title">🔍 篩選條件</div>
+      <div class="form-group">
+        <label>選擇教練</label>
+        <select id="filterCoach" onchange="loadSlots()">
+          <option value="">所有教練</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom:0">
+        <label>選擇日期</label>
+        <input type="date" id="filterDate" onchange="loadSlots()"/>
+      </div>
+    </div>
+    <div class="section-label">可預約時段</div>
+    <div id="slotList"><div class="loader"><div class="spinner"></div><p>載入中...</p></div></div>
+  </div>
+
+  <!-- ══ My Page（學生）══ -->
+  <div class="page" id="page-my">
+    <div class="section-label">進行中的預約</div>
+    <div id="myBookingList"><div class="loader"><div class="spinner"></div><p>載入中...</p></div></div>
+  </div>
+
+  <!-- ══ Manage Page（教練）══ -->
+  <div class="page" id="page-manage">
+    <div class="card" style="margin-top:4px">
+      <div class="card-title">➕ 新增開放時段</div>
+      <div class="form-group">
+        <label>日期</label>
+        <input type="date" id="newSlotDate"/>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="form-group">
+          <label>開始時間</label>
+          <input type="time" id="newSlotStart"/>
+        </div>
+        <div class="form-group">
+          <label>結束時間</label>
+          <input type="time" id="newSlotEnd"/>
+        </div>
+      </div>
+      <button class="btn btn-success" onclick="addSlot()">開放此時段</button>
+    </div>
+    <div class="section-label">我的時段管理</div>
+    <div id="mySlotList"><div class="loader"><div class="spinner"></div><p>載入中...</p></div></div>
+  </div>
+
+</div><!-- /content -->
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+// ── 設定區（請填入實際值）──────────────────────────────────
+const GAS_URL = 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL'; // 部署後取得
+const LIFF_ID = 'YOUR_LIFF_ID';
+
+// ── 全域狀態 ────────────────────────────────────────────
+let state = {
+  lineProfile: null,   // LINE 使用者資料
+  user: null,          // 系統使用者資料
+  selectedRole: null,  // 註冊時選擇的角色
+  slots: [],           // 當前顯示的時段
+  bookings: [],        // 我的預約
+  mySlots: [],         // 教練的時段
+  coaches: [],         // 所有教練清單
+};
+
+// ── 初始化 ───────────────────────────────────────────────
+window.addEventListener('load', async () => {
+  try {
+    await liff.init({ liffId: LIFF_ID });
+
+    if (!liff.isLoggedIn()) {
+      liff.login({ redirectUri: location.href });
+      return;
+    }
+
+    state.lineProfile = await liff.getProfile();
+    const check = await api('GET', { action: 'checkUser', lineUid: state.lineProfile.userId });
+
+    if (check.exists) {
+      state.user = check.user;
+      enterApp();
+    } else {
+      showPage('register');
+    }
+  } catch (e) {
+    showToast('⚠️ 初始化失敗：' + e.message);
+    showPage('register');
+  }
+});
+
+function enterApp() {
+  const isCoach = state.user.role === 'coach';
+
+  // Show user bar
+  document.getElementById('userBar').style.display = 'flex';
+  document.getElementById('userNameDisplay').textContent = state.lineProfile.displayName;
+  document.getElementById('userRoleDisplay').textContent = isCoach ? '👨‍🏫 教練' : '🎓 學生';
+
+  const avatarDiv = document.getElementById('avatarDiv');
+  if (state.lineProfile.pictureUrl) {
+    avatarDiv.innerHTML = `<img src="${state.lineProfile.pictureUrl}" alt="avatar"/>`;
+  } else {
+    avatarDiv.textContent = state.lineProfile.displayName[0];
+  }
+
+  // Show/hide tabs
+  document.getElementById('tabBar').style.display = 'flex';
+  if (isCoach) {
+    document.getElementById('tab-manage').style.display = 'block';
+    document.getElementById('tab-book').style.display = 'none';
+    document.getElementById('tab-my').style.display = 'none';
+  }
+
+  // Update quick action button
+  if (isCoach) {
+    document.getElementById('quickBookBtn').textContent = '⚙️ 管理我的時段';
+    document.getElementById('quickBookBtn').onclick = () => switchTab('manage');
+  }
+
+  switchTab('home');
+}
+
+// ── Tab 切換 ─────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(`tab-${tab}`)?.classList.add('active');
+
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(`page-${tab}`)?.classList.add('active');
+
+  // Lazy load content
+  if (tab === 'home') loadHome();
+  if (tab === 'book') { loadCoaches(); loadSlots(); }
+  if (tab === 'my') loadMyBookings();
+  if (tab === 'manage') loadMySlots();
+}
+
+// ── Register ─────────────────────────────────────────────
+function selectRole(role) {
+  state.selectedRole = role;
+  document.querySelectorAll('.role-card').forEach(c => c.classList.remove('selected'));
+  document.getElementById(`role-${role}`).classList.add('selected');
+  document.getElementById('registerBtn').disabled = false;
+}
+
+async function registerUser() {
+  if (!state.selectedRole) return;
+  const btn = document.getElementById('registerBtn');
+  btn.disabled = true; btn.textContent = '處理中...';
+
+  const res = await api('POST', {
+    action: 'register',
+    lineUid: state.lineProfile.userId,
+    displayName: state.lineProfile.displayName,
+    role: state.selectedRole,
+  });
+
+  if (res.success) {
+    state.user = { lineUid: state.lineProfile.userId, name: state.lineProfile.displayName, role: state.selectedRole };
+    showToast('✅ ' + res.message);
+    enterApp();
+  } else {
+    showToast('❌ ' + res.message);
+    btn.disabled = false; btn.textContent = '確認註冊';
+  }
+}
+
+// ── Home ─────────────────────────────────────────────────
+async function loadHome() {
+  const el = document.getElementById('homeStats');
+  if (state.user.role === 'student') {
+    const res = await api('GET', { action: 'getMyBookings', lineUid: state.user.lineUid });
+    const active = res.data?.filter(b => b.status === 'confirmed').length ?? 0;
+    el.innerHTML = `📅 進行中的預約：<strong>${active} 筆</strong>`;
+  } else {
+    const res = await api('GET', { action: 'getMySlots', lineUid: state.user.lineUid });
+    const total = res.data?.length ?? 0;
+    const booked = res.data?.filter(s => s.isBooked).length ?? 0;
+    el.innerHTML = `⏰ 開放時段：<strong>${total} 個</strong><br>✅ 已預約：<strong>${booked} 個</strong>`;
+  }
+}
+
+// ── Book（學生）─────────────────────────────────────────
+async function loadCoaches() {
+  const res = await api('GET', { action: 'getAllCoaches' });
+  state.coaches = res.data || [];
+  const sel = document.getElementById('filterCoach');
+  sel.innerHTML = '<option value="">所有教練</option>' +
+    state.coaches.map(c => `<option value="${c.lineUid}">${c.name}</option>`).join('');
+}
+
+async function loadSlots() {
+  const coachUid = document.getElementById('filterCoach')?.value || '';
+  const date = document.getElementById('filterDate')?.value || '';
+  const el = document.getElementById('slotList');
+  el.innerHTML = '<div class="loader"><div class="spinner"></div><p>載入中...</p></div>';
+
+  const res = await api('GET', { action: 'getSlots', coachUid });
+  let slots = res.data || [];
+  if (date) slots = slots.filter(s => s.date === date);
+
+  if (!slots.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">📭</div><p>目前沒有可預約的時段</p></div>';
+    return;
+  }
+
+  el.innerHTML = slots.map(s => `
+    <div class="item">
+      <div class="item-header">
+        <div class="item-title">👨‍🏫 ${s.coachName}</div>
+        <span class="badge badge-available">可預約</span>
+      </div>
+      <div class="item-meta">📅 ${s.date} &nbsp;⏰ ${s.startTime} – ${s.endTime}</div>
+      <div class="item-actions">
+        <button class="btn btn-primary" onclick="bookSlot('${s.slotId}')">立即預約</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function bookSlot(slotId) {
+  if (!confirm('確定要預約此時段嗎？')) return;
+  const res = await api('POST', {
+    action: 'bookSlot',
+    lineUid: state.user.lineUid,
+    studentName: state.lineProfile.displayName,
+    slotId,
+  });
+  showToast(res.success ? '✅ ' + res.message : '❌ ' + res.message);
+  if (res.success) loadSlots();
+}
+
+// ── My Bookings（學生）──────────────────────────────────
+async function loadMyBookings() {
+  const el = document.getElementById('myBookingList');
+  el.innerHTML = '<div class="loader"><div class="spinner"></div><p>載入中...</p></div>';
+
+  const res = await api('GET', { action: 'getMyBookings', lineUid: state.user.lineUid });
+  const bookings = res.data || [];
+
+  if (!bookings.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">📭</div><p>還沒有任何預約紀錄</p></div>';
+    return;
+  }
+
+  el.innerHTML = bookings.map(b => `
+    <div class="item">
+      <div class="item-header">
+        <div class="item-title">👨‍🏫 ${b.coachName}</div>
+        <span class="badge badge-${b.status}">${b.status === 'confirmed' ? '已確認' : '已取消'}</span>
+      </div>
+      <div class="item-meta">📅 ${b.date} &nbsp;⏰ ${b.startTime} – ${b.endTime}<br>🆔 ${b.bookingId}</div>
+      ${b.status === 'confirmed' ? `
+        <div class="item-actions">
+          <button class="btn btn-danger" onclick="cancelBooking('${b.bookingId}')">取消預約</button>
+        </div>` : ''}
+    </div>
+  `).join('');
+}
+
+async function cancelBooking(bookingId) {
+  if (!confirm('確定要取消此預約嗎？')) return;
+  const res = await api('POST', {
+    action: 'cancelBooking',
+    bookingId,
+    lineUid: state.user.lineUid,
+  });
+  showToast(res.success ? '✅ ' + res.message : '❌ ' + res.message);
+  if (res.success) loadMyBookings();
+}
+
+// ── Manage（教練）───────────────────────────────────────
+async function loadMySlots() {
+  const el = document.getElementById('mySlotList');
+  el.innerHTML = '<div class="loader"><div class="spinner"></div><p>載入中...</p></div>';
+
+  const res = await api('GET', { action: 'getMySlots', lineUid: state.user.lineUid });
+  const slots = res.data || [];
+
+  if (!slots.length) {
+    el.innerHTML = '<div class="empty"><div class="empty-icon">📅</div><p>尚未開放任何時段</p></div>';
+    return;
+  }
+
+  el.innerHTML = slots.map(s => `
+    <div class="item">
+      <div class="item-header">
+        <div class="item-title">📅 ${s.date} &nbsp; ⏰ ${s.startTime}–${s.endTime}</div>
+        <span class="badge ${s.isBooked ? 'badge-booked' : 'badge-available'}">${s.isBooked ? '已被預約' : '開放中'}</span>
+      </div>
+      ${s.isBooked ? `<div class="item-meta">👤 預約者：${s.studentName}</div>` : ''}
+      ${!s.isBooked ? `
+        <div class="item-actions">
+          <button class="btn btn-danger" onclick="deleteSlot('${s.slotId}')">刪除</button>
+        </div>` : ''}
+    </div>
+  `).join('');
+}
+
+async function addSlot() {
+  const date = document.getElementById('newSlotDate').value;
+  const start = document.getElementById('newSlotStart').value;
+  const end = document.getElementById('newSlotEnd').value;
+
+  if (!date || !start || !end) { showToast('⚠️ 請填寫完整時段資訊'); return; }
+  if (start >= end) { showToast('⚠️ 結束時間必須晚於開始時間'); return; }
+
+  const res = await api('POST', {
+    action: 'addSlot',
+    lineUid: state.user.lineUid,
+    coachName: state.lineProfile.displayName,
+    date, startTime: start, endTime: end,
+  });
+  showToast(res.success ? '✅ ' + res.message : '❌ ' + res.message);
+  if (res.success) { loadMySlots(); }
+}
+
+async function deleteSlot(slotId) {
+  if (!confirm('確定要刪除此時段嗎？')) return;
+  const res = await api('POST', {
+    action: 'deleteSlot',
+    slotId,
+    lineUid: state.user.lineUid,
+  });
+  showToast(res.success ? '✅ ' + res.message : '❌ ' + res.message);
+  if (res.success) loadMySlots();
+}
+
+// ── API 工具 ─────────────────────────────────────────────
+async function api(method, params) {
+  try {
+    if (method === 'GET') {
+      const qs = new URLSearchParams(params).toString();
+      const res = await fetch(`${GAS_URL}?${qs}`);
+      return await res.json();
+    } else {
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+      });
+      return await res.json();
+    }
+  } catch (e) {
+    showToast('⚠️ 網路錯誤，請稍後再試');
+    return { success: false, error: e.message };
+  }
+}
+
+// ── UI 工具 ──────────────────────────────────────────────
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(`page-${name}`)?.classList.add('active');
+}
+
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// 初始化：設定今天日期為預設
+document.addEventListener('DOMContentLoaded', () => {
+  const today = new Date().toISOString().split('T')[0];
+  const minDate = today;
+  if (document.getElementById('newSlotDate')) {
+    document.getElementById('newSlotDate').min = minDate;
+    document.getElementById('newSlotDate').value = today;
+  }
+  if (document.getElementById('filterDate')) {
+    document.getElementById('filterDate').min = minDate;
+  }
+});
+</script>
+</body>
+</html>
